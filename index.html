@@ -2019,6 +2019,403 @@ Output:
 KHOOR
 */
 
+
+
+Here is the complete implementation in C. 
+
+To perform advanced cryptographic operations in C, the standard and most robust choice is **OpenSSL**. This code uses the modern OpenSSL `EVP` (Envelope) API, which is the recommended way to handle encryption and key generation.
+
+### Prerequisites
+You need the OpenSSL development headers installed on your system.
+* **Ubuntu/Debian:** `sudo apt-get install libssl-dev`
+* **macOS (via Homebrew):** `brew install openssl`
+* **CentOS/RHEL:** `sudo yum install openssl-devel`
+
+### Compilation Command
+Save the code below as `hybrid.c` and compile it using `gcc` and linking the OpenSSL libraries (`-lssl` and `-lcrypto`):
+```bash
+gcc hybrid.c -o hybrid -lssl -lcrypto
+./hybrid
+```
+
+### C Implementation (`hybrid.c`)
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <openssl/evp.h>
+#include <openssl/rsa.h>
+#include <openssl/rand.h>
+#include <openssl/err.h>
+
+// Helper function to handle OpenSSL errors
+void handleErrors(void) {
+    ERR_print_errors_fp(stderr);
+    abort();
+}
+
+int main() {
+    printf("--- SENDER SIDE (ALICE) ---\n");
+
+    // ---------------------------------------------------------
+    // 1. Create the plaintext file (msg.txt)
+    // ---------------------------------------------------------
+    const char *original_message = "Hello Bob. This is a highly confidential message. Do not share.";
+    FILE *f_msg = fopen("msg.txt", "wb");
+    if (!f_msg) { perror("Failed to create msg.txt"); exit(1); }
+    fwrite(original_message, 1, strlen(original_message), f_msg);
+    fclose(f_msg);
+    printf("[+] Created msg.txt\n");
+
+    // ---------------------------------------------------------
+    // 2. Generate RSA 2048-bit key pair for Bob
+    // ---------------------------------------------------------
+    printf("[+] Generating RSA 2048-bit key pair for Bob...\n");
+    EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL);
+    if (!ctx) handleErrors();
+    if (EVP_PKEY_keygen_init(ctx) <= 0) handleErrors();
+    if (EVP_PKEY_CTX_set_rsa_keygen_bits(ctx, 2048) <= 0) handleErrors();
+    
+    EVP_PKEY *bob_keypair = NULL;
+    if (EVP_PKEY_keygen(ctx, &bob_keypair) <= 0) handleErrors();
+    EVP_PKEY_CTX_free(ctx);
+
+    // ---------------------------------------------------------
+    // 3. Generate a random AES-128 bit (16 bytes) key and IV
+    // ---------------------------------------------------------
+    unsigned char aes_key[16];
+    unsigned char iv[16];
+    if (RAND_bytes(aes_key, sizeof(aes_key)) != 1) handleErrors();
+    if (RAND_bytes(iv, sizeof(iv)) != 1) handleErrors();
+
+    printf("[+] Generated AES-128 Key: ");
+    for(int i=0; i<16; i++) printf("%02x", aes_key[i]);
+    printf("\n");
+
+    // ---------------------------------------------------------
+    // 4. Encrypt the plaintext file with AES-128 in CFB mode
+    // ---------------------------------------------------------
+    f_msg = fopen("msg.txt", "rb");
+    fseek(f_msg, 0, SEEK_END);
+    long msg_len = ftell(f_msg);
+    rewind(f_msg);
+    
+    unsigned char *plaintext = malloc(msg_len);
+    fread(plaintext, 1, msg_len, f_msg);
+    fclose(f_msg);
+
+    EVP_CIPHER_CTX *cipher_ctx = EVP_CIPHER_CTX_new();
+    if (!cipher_ctx) handleErrors();
+
+    // Init AES-128-CFB
+    if (EVP_EncryptInit_ex(cipher_ctx, EVP_aes_128_cfb128(), NULL, aes_key, iv) != 1) handleErrors();
+
+    // CFB mode doesn't strictly need padding, but we allocate max possible block size extra
+    unsigned char *ciphertext = malloc(msg_len + EVP_CIPHER_block_size(EVP_aes_128_cfb128()));
+    int len, ciphertext_len;
+
+    if (EVP_EncryptUpdate(cipher_ctx, ciphertext, &len, plaintext, msg_len) != 1) handleErrors();
+    ciphertext_len = len;
+
+    if (EVP_EncryptFinal_ex(cipher_ctx, ciphertext + len, &len) != 1) handleErrors();
+    ciphertext_len += len;
+    EVP_CIPHER_CTX_free(cipher_ctx);
+
+    // Save IV + Ciphertext to encrypted_file.bin
+    FILE *f_enc_file = fopen("encrypted_file.bin", "wb");
+    fwrite(iv, 1, 16, f_enc_file); // Prepend IV
+    fwrite(ciphertext, 1, ciphertext_len, f_enc_file);
+    fclose(f_enc_file);
+    printf("[+] Encrypted msg.txt into encrypted_file.bin\n");
+
+    // ---------------------------------------------------------
+    // 5. Encrypt the AES key using Bob's RSA public key (OAEP Padding)
+    // ---------------------------------------------------------
+    EVP_PKEY_CTX *rsa_enc_ctx = EVP_PKEY_CTX_new(bob_keypair, NULL);
+    if (!rsa_enc_ctx) handleErrors();
+    if (EVP_PKEY_encrypt_init(rsa_enc_ctx) <= 0) handleErrors();
+    if (EVP_PKEY_CTX_set_rsa_padding(rsa_enc_ctx, RSA_PKCS1_OAEP_PADDING) <= 0) handleErrors();
+
+    size_t enc_aes_key_len;
+    // Determine buffer length
+    if (EVP_PKEY_encrypt(rsa_enc_ctx, NULL, &enc_aes_key_len, aes_key, sizeof(aes_key)) <= 0) handleErrors();
+    unsigned char *encrypted_aes_key = malloc(enc_aes_key_len);
+    
+    // Actually encrypt
+    if (EVP_PKEY_encrypt(rsa_enc_ctx, encrypted_aes_key, &enc_aes_key_len, aes_key, sizeof(aes_key)) <= 0) handleErrors();
+    EVP_PKEY_CTX_free(rsa_enc_ctx);
+
+    FILE *f_enc_key = fopen("encrypted_aes_key.bin", "wb");
+    fwrite(encrypted_aes_key, 1, enc_aes_key_len, f_enc_key);
+    fclose(f_enc_key);
+    printf("[+] Encrypted AES key into encrypted_aes_key.bin\n\n");
+
+
+    printf("--- RECEIVER SIDE (BOB) ---\n");
+
+    // ---------------------------------------------------------
+    // 6. Decrypt the AES key using Bob's RSA private key
+    // ---------------------------------------------------------
+    EVP_PKEY_CTX *rsa_dec_ctx = EVP_PKEY_CTX_new(bob_keypair, NULL);
+    if (!rsa_dec_ctx) handleErrors();
+    if (EVP_PKEY_decrypt_init(rsa_dec_ctx) <= 0) handleErrors();
+    if (EVP_PKEY_CTX_set_rsa_padding(rsa_dec_ctx, RSA_PKCS1_OAEP_PADDING) <= 0) handleErrors();
+
+    size_t dec_aes_key_len;
+    // Determine buffer length
+    if (EVP_PKEY_decrypt(rsa_dec_ctx, NULL, &dec_aes_key_len, encrypted_aes_key, enc_aes_key_len) <= 0) handleErrors();
+    unsigned char *decrypted_aes_key = malloc(dec_aes_key_len);
+
+    // Actually decrypt
+    if (EVP_PKEY_decrypt(rsa_dec_ctx, decrypted_aes_key, &dec_aes_key_len, encrypted_aes_key, enc_aes_key_len) <= 0) handleErrors();
+    EVP_PKEY_CTX_free(rsa_dec_ctx);
+
+    printf("[+] Decrypted AES Key: ");
+    for(size_t i=0; i<dec_aes_key_len; i++) printf("%02x", decrypted_aes_key[i]);
+    printf("\n");
+    
+    if (memcmp(aes_key, decrypted_aes_key, 16) == 0) {
+        printf("[+] AES Key match verified: True\n");
+    } else {
+        printf("[-] AES Key match verified: False\n");
+    }
+
+    // ---------------------------------------------------------
+    // 7. Use the decrypted AES key to decrypt the ciphertext
+    // ---------------------------------------------------------
+    f_enc_file = fopen("encrypted_file.bin", "rb");
+    fseek(f_enc_file, 0, SEEK_END);
+    long enc_file_len = ftell(f_enc_file);
+    rewind(f_enc_file);
+
+    unsigned char *received_file_data = malloc(enc_file_len);
+    fread(received_file_data, 1, enc_file_len, f_enc_file);
+    fclose(f_enc_file);
+
+    unsigned char received_iv[16];
+    memcpy(received_iv, received_file_data, 16);
+    
+    unsigned char *received_ciphertext = received_file_data + 16;
+    int received_ciphertext_len = enc_file_len - 16;
+
+    EVP_CIPHER_CTX *dec_cipher_ctx = EVP_CIPHER_CTX_new();
+    if (!dec_cipher_ctx) handleErrors();
+
+    if (EVP_DecryptInit_ex(dec_cipher_ctx, EVP_aes_128_cfb128(), NULL, decrypted_aes_key, received_iv) != 1) handleErrors();
+
+    unsigned char *recovered_plaintext = malloc(received_ciphertext_len + EVP_CIPHER_block_size(EVP_aes_128_cfb128()));
+    int dec_len, recovered_len;
+
+    if (EVP_DecryptUpdate(dec_cipher_ctx, recovered_plaintext, &dec_len, received_ciphertext, received_ciphertext_len) != 1) handleErrors();
+    recovered_len = dec_len;
+
+    if (EVP_DecryptFinal_ex(dec_cipher_ctx, recovered_plaintext + dec_len, &dec_len) != 1) handleErrors();
+    recovered_len += dec_len;
+    EVP_CIPHER_CTX_free(dec_cipher_ctx);
+
+    // ---------------------------------------------------------
+    // 8. Recover the original plaintext and save
+    // ---------------------------------------------------------
+    FILE *f_rec = fopen("recovered_message.txt", "wb");
+    fwrite(recovered_plaintext, 1, recovered_len, f_rec);
+    fclose(f_rec);
+    
+    // Null terminate just for printing to console safely
+    recovered_plaintext[recovered_len] = '\0';
+    
+    printf("[+] Decrypted file and saved to recovered_message.txt\n");
+    printf("[+] Recovered Message content: %s\n", recovered_plaintext);
+
+    // Cleanup memory
+    EVP_PKEY_free(bob_keypair);
+    free(plaintext);
+    free(ciphertext);
+    free(encrypted_aes_key);
+    free(decrypted_aes_key);
+    free(received_file_data);
+    free(recovered_plaintext);
+
+    return 0;
+}
+```
+
+
+Here is the complete C implementation using OpenSSL to fulfill your requirements. 
+
+Before we dive into the code, I need to be candid with you from a security perspective: **Data Encryption Standard (DES) and Message Digest Algorithm 5 (MD5) are completely obsolete and cryptographically broken.** They are great for educational purposes and learning the historical foundations of cryptography, but you should never use them in modern, real-world applications. Modern systems use AES (instead of DES) and SHA-256 or SHA-3 (instead of MD5). 
+
+Additionally, **ECB (Electronic Codebook) mode** is notoriously insecure because identical plaintext blocks produce identical ciphertext blocks, which can reveal patterns in the data.
+
+With that important context out of the way, here is how you build this simulation using the modern OpenSSL `EVP` API.
+
+### Prerequisites and Compilation
+Ensure you have the OpenSSL development headers installed (as mentioned in the previous example). Save the code below as `des_md5.c` and compile it:
+
+```bash
+gcc des_md5.c -o des_md5 -lssl -lcrypto
+./des_md5
+```
+
+*Note: In OpenSSL 3.0 and newer, DES and MD5 are considered "legacy" algorithms. On some strictly configured operating systems, you might get warnings, but the standard EVP API used below should still compile and run for educational purposes.*
+
+### C Implementation (`des_md5.c`)
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <openssl/evp.h>
+#include <openssl/err.h>
+
+void handleErrors(void) {
+    ERR_print_errors_fp(stderr);
+    abort();
+}
+
+// Helper function to calculate MD5 of a file
+void calculate_md5(const char *filename, unsigned char *md_value, unsigned int *md_len) {
+    FILE *f = fopen(filename, "rb");
+    if (!f) { perror("File open error for MD5"); exit(1); }
+
+    EVP_MD_CTX *mdctx = EVP_MD_CTX_new();
+    if (!mdctx) handleErrors();
+
+    if (1 != EVP_DigestInit_ex(mdctx, EVP_md5(), NULL)) handleErrors();
+
+    unsigned char buffer[1024];
+    size_t bytes_read;
+    while ((bytes_read = fread(buffer, 1, sizeof(buffer), f)) != 0) {
+        if (1 != EVP_DigestUpdate(mdctx, buffer, bytes_read)) handleErrors();
+    }
+
+    if (1 != EVP_DigestFinal_ex(mdctx, md_value, md_len)) handleErrors();
+
+    EVP_MD_CTX_free(mdctx);
+    fclose(f);
+}
+
+// Helper function to print a hash in hex
+void print_hash(const char *label, unsigned char *hash, unsigned int len) {
+    printf("%s", label);
+    for (unsigned int i = 0; i < len; i++) {
+        printf("%02x", hash[i]);
+    }
+    printf("\n");
+}
+
+int main() {
+    printf("--- 1. FILE CREATION ---\n");
+    const char *filename = "msg.txt";
+    const char *message = "This is a secret message for Bob using DES and MD5.";
+    
+    FILE *f = fopen(filename, "wb");
+    if (!f) { perror("Failed to create msg.txt"); exit(1); }
+    fwrite(message, 1, strlen(message), f);
+    fclose(f);
+    printf("[+] Created msg.txt with content: \"%s\"\n\n", message);
+
+
+    printf("--- 2. DES-ECB ENCRYPTION & DECRYPTION ---\n");
+    // DES uses an 8-byte (64-bit) key.
+    unsigned char des_key[] = "8ByteKey"; 
+    
+    // Read plaintext
+    f = fopen(filename, "rb");
+    fseek(f, 0, SEEK_END);
+    long msg_len = ftell(f);
+    rewind(f);
+    unsigned char *plaintext = malloc(msg_len);
+    fread(plaintext, 1, msg_len, f);
+    fclose(f);
+
+    // --- ENCRYPT ---
+    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
+    if (!ctx) handleErrors();
+
+    // ECB mode does not use an Initialization Vector (IV), so we pass NULL
+    if (1 != EVP_EncryptInit_ex(ctx, EVP_des_ecb(), NULL, des_key, NULL)) handleErrors();
+
+    unsigned char *ciphertext = malloc(msg_len + EVP_CIPHER_block_size(EVP_des_ecb()));
+    int len, ciphertext_len;
+
+    if (1 != EVP_EncryptUpdate(ctx, ciphertext, &len, plaintext, msg_len)) handleErrors();
+    ciphertext_len = len;
+    if (1 != EVP_EncryptFinal_ex(ctx, ciphertext + len, &len)) handleErrors();
+    ciphertext_len += len;
+    
+    FILE *f_enc = fopen("encrypted_des.bin", "wb");
+    fwrite(ciphertext, 1, ciphertext_len, f_enc);
+    fclose(f_enc);
+    printf("[+] Encrypted data using DES-ECB and saved to encrypted_des.bin\n");
+
+    // --- DECRYPT ---
+    if (1 != EVP_DecryptInit_ex(ctx, EVP_des_ecb(), NULL, des_key, NULL)) handleErrors();
+
+    unsigned char *decryptedtext = malloc(ciphertext_len + EVP_CIPHER_block_size(EVP_des_ecb()));
+    int dec_len, decryptedtext_len;
+
+    if (1 != EVP_DecryptUpdate(ctx, decryptedtext, &dec_len, ciphertext, ciphertext_len)) handleErrors();
+    decryptedtext_len = dec_len;
+    if (1 != EVP_DecryptFinal_ex(ctx, decryptedtext + dec_len, &dec_len)) handleErrors();
+    decryptedtext_len += dec_len;
+    EVP_CIPHER_CTX_free(ctx);
+
+    // Null terminate to print safely
+    decryptedtext[decryptedtext_len] = '\0';
+    printf("[+] Decrypted data: \"%s\"\n\n", decryptedtext);
+
+
+    printf("--- 3. MD5 DIGEST & INTEGRITY CHECKING ---\n");
+    
+    unsigned char original_md5[EVP_MAX_MD_SIZE];
+    unsigned int original_md5_len;
+    
+    // Calculate original hash
+    calculate_md5("msg.txt", original_md5, &original_md5_len);
+    print_hash("[+] Original MD5 Digest: ", original_md5, original_md5_len);
+
+    // Tamper with the file (append a single character)
+    printf("[!] Tampering with msg.txt (appending '!')\n");
+    f = fopen("msg.txt", "ab"); // open in append mode
+    fwrite("!", 1, 1, f);
+    fclose(f);
+
+    // Calculate tampered hash
+    unsigned char tampered_md5[EVP_MAX_MD_SIZE];
+    unsigned int tampered_md5_len;
+    
+    calculate_md5("msg.txt", tampered_md5, &tampered_md5_len);
+    print_hash("[+] Tampered MD5 Digest: ", tampered_md5, tampered_md5_len);
+
+    // Compare hashes
+    if (original_md5_len == tampered_md5_len && memcmp(original_md5, tampered_md5, original_md5_len) == 0) {
+        printf("[+] Integrity Check: SUCCESS (File is unmodified)\n");
+    } else {
+        printf("[-] Integrity Check: FAILED (Tampering detected! Hashes do not match)\n");
+    }
+
+    // Cleanup
+    free(plaintext);
+    free(ciphertext);
+    free(decryptedtext);
+
+    return 0;
+}
+```
+
+### Step-by-Step Breakdown
+
+1. **File Creation:** Standard C standard library functions (`fopen`, `fwrite`) are used to create `msg.txt` and populate it with a test string.
+2. **DES-ECB Setup:** We define an exactly 8-byte key (`"8ByteKey"`). DES strictly limits keys to 56 bits (7 bytes) plus 8 bits for parity checks, effectively using an 8-byte array.
+3. **Encryption Process:**
+   * We initialize the context `EVP_CIPHER_CTX`.
+   * We call `EVP_EncryptInit_ex` using the cipher `EVP_des_ecb()`. Notice that the 5th parameter (the IV) is `NULL`. **Electronic Codebook (ECB) mode does not use an Initialization Vector.**
+   * `EVP_EncryptUpdate` encrypts the data in chunks, and `EVP_EncryptFinal_ex` handles the PKCS#7 padding required for block ciphers.
+4. **Decryption Process:** We use the exact same key and `EVP_des_ecb()` algorithm, but swap out the encryption functions for their decryption counterparts (`EVP_DecryptInit_ex`, etc.).
+5. **MD5 Hashing:** We use the OpenSSL Message Digest API (`EVP_MD_CTX`). `EVP_DigestUpdate` is fed chunks of the file until the end is reached, and `EVP_DigestFinal_ex` outputs the final 128-bit (16-byte) hash.
+6. **Integrity Simulation:** We open `msg.txt` in append mode (`"ab"`) and write a single byte (`!`) to it. We then run the file through the MD5 hashing function again. A simple memory comparison (`memcmp`) between the first hash array and the second hash array proves that the file was altered. Because hash functions exhibit the "avalanche effect," even a single character change completely alters the resulting hexadecimal string.
+
 </pre>
 
         <br><br>
