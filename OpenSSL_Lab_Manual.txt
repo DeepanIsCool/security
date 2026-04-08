@@ -1,0 +1,546 @@
+﻿OpenSSL Laboratory Manual 
+
+  
+
+
+
+Table of Contents 
+
+1. Introduction to OpenSSL 
+2. Installation and Setup 
+3. Lab 1: Symmetric Encryption 
+4. Lab 2: Hash Functions 
+5. Lab 3: Asymmetric Encryption 
+6. Lab 4: Digital Signatures 
+7. Lab 5: SSL/TLS Certificates 
+8. Lab 6: Certificate Authorities 
+9. Advanced Topics 
+10. Troubleshooting Guide 
+  
+
+
+
+1. Introduction to OpenSSL 
+
+OpenSSL is a robust, open-source toolkit implementing the Secure Sockets Layer (SSL) and 
+Transport Layer Security (TLS) protocols. It provides a comprehensive set of cryptographic 
+functions and utilities used for securing communications, creating certificates, and performing 
+various encryption tasks. 
+
+1.1 What You Will Learn 
+
+• Symmetric and asymmetric encryption techniques 
+• Hash functions and message digests 
+• Digital signature creation and verification 
+• X.509 certificate generation and management 
+• Certificate Authority operations 
+• SSL/TLS protocol analysis 
+
+1.2 Prerequisites 
+
+• Basic Linux command-line knowledge 
+• Understanding of basic cryptography concepts 
+• Access to a Linux system (Ubuntu, Debian, or similar) 
+
+  
+
+
+
+2. Installation and Setup 
+
+2.1 Installing OpenSSL 
+
+On Ubuntu/Debian systems: 
+
+sudo apt update 
+sudo apt install openssl 
+
+2.2 Verifying Installation 
+
+openssl version -a 
+
+This command displays the OpenSSL version and build information. 
+
+2.3 Setting Up Lab Directory 
+
+mkdir ~/openssl-labs 
+cd ~/openssl-labs 
+
+  
+
+
+
+3. Lab 1: Symmetric Encryption 
+
+3.1 Objectives 
+
+• Understand symmetric encryption algorithms 
+• Encrypt and decrypt files using AES 
+• Compare different cipher modes 
+
+3.2 Theory 
+
+Symmetric encryption uses the same key for both encryption and decryption. AES (Advanced 
+Encryption Standard) is one of the most widely used symmetric encryption algorithms. It 
+supports key sizes of 128, 192, and 256 bits. 
+
+3.3 Exercise 1: Basic AES Encryption 
+
+Step 1: Create a test file 
+
+echo "This is a secret message" > plaintext.txt 
+
+Step 2: Encrypt the file using AES-256-CBC 
+
+openssl enc -aes-256-cbc -salt -in plaintext.txt -out encrypted.bin -k mypassword 
+
+Explanation: enc = encryption operation, -aes-256-cbc = cipher algorithm, -salt = add salt for 
+security, -k = password 
+
+Step 3: Verify the encrypted file 
+
+cat encrypted.bin 
+# You should see binary/encrypted data 
+
+Step 4: Decrypt the file 
+
+openssl enc -aes-256-cbc -d -in encrypted.bin -out decrypted.txt -k mypassword 
+cat decrypted.txt 
+
+Note: The -d flag specifies decryption mode. 
+
+3.4 Exercise 2: Using Key Files 
+
+Instead of passwords, you can use key files for better security. 
+
+Step 1: Generate a random key 
+
+openssl rand -hex 32 > aes.key 
+cat aes.key 
+
+
+
+Step 2: Encrypt using the key file 
+
+openssl enc -aes-256-cbc -in plaintext.txt -out encrypted2.bin -K $(cat aes.key) -iv $(openssl rand -hex 16) 
+
+3.5 Questions 
+
+1. What happens if you use the wrong password during decryption? 
+2. Why is adding salt important in encryption? 
+3. What is the difference between CBC and ECB cipher modes? 
+
+  
+
+
+
+4. Lab 2: Hash Functions 
+
+4.1 Objectives 
+
+• Understand cryptographic hash functions 
+• Generate message digests using different algorithms 
+• Verify file integrity using hashes 
+
+4.2 Theory 
+
+A hash function takes an input and produces a fixed-size string of bytes. The output is typically a 
+digest that uniquely represents the input. Hash functions are one-way functions - you cannot 
+reverse the hash to get the original input. 
+
+4.3 Exercise 1: Creating Hashes 
+
+Step 1: Hash a file using MD5 
+
+openssl dgst -md5 plaintext.txt 
+
+Step 2: Hash using SHA-256 (recommended) 
+
+openssl dgst -sha256 plaintext.txt 
+
+Step 3: Compare different hash algorithms 
+
+openssl dgst -md5 plaintext.txt 
+openssl dgst -sha1 plaintext.txt 
+openssl dgst -sha256 plaintext.txt 
+openssl dgst -sha512 plaintext.txt 
+
+Observation: Notice how different algorithms produce different length outputs. 
+
+4.4 Exercise 2: File Integrity Verification 
+
+Step 1: Create a checksum file 
+
+A checksum file contains the hash (digest) of another file. 
+In your case: 
+
+• plaintext.txt → original file 
+• file.sha256 → checksum file 
+• It contains the SHA-256 hash value of plaintext.txt 
+
+openssl dgst -sha256 plaintext.txt > file.sha256 
+cat file.sha256 
+
+Step 2: Modify the file and compare hashes 
+
+
+
+echo " " >> plaintext.txt 
+openssl dgst -sha256 plaintext.txt 
+
+The hash should now be different, even though you only added a single space! 
+
+4.5 Exercise 3: HMAC (Hash-based Message Authentication Code) 
+
+openssl dgst -sha256 -hmac "secretkey" plaintext.txt 
+
+HMAC adds a secret key to the hashing process, providing both integrity and authenticity. 
+
+4.6 Questions 
+
+4. Why is MD5 no longer recommended for security purposes? 
+5. What is the purpose of HMAC compared to regular hashing? 
+6. How can hash functions detect file corruption or tampering? 
+
+  
+
+
+
+5. Lab 3: Asymmetric Encryption (RSA) 
+
+5.1 Objectives 
+
+• Generate RSA key pairs 
+• Understand public and private key concepts 
+• Encrypt and decrypt messages using RSA 
+
+5.2 Theory 
+
+Asymmetric encryption uses two different keys: a public key for encryption and a private key for 
+decryption. Anyone can encrypt a message using your public key, but only you can decrypt it 
+with your private key. 
+
+5.3 Exercise 1: Generating RSA Key Pair 
+
+Step 1: Generate a private key 
+
+openssl genrsa -out private.pem 2048 
+
+This generates a 2048-bit RSA private key. 
+
+Step 2: Extract the public key 
+
+openssl rsa -in private.pem -pubout -out public.pem 
+
+Step 3: View the keys 
+
+cat private.pem 
+cat public.pem 
+
+5.4 Exercise 2: Encrypting and Decrypting 
+
+Step 1: Create a message 
+
+echo "Secret message for RSA" > message.txt 
+
+Step 2: Encrypt using public key 
+
+openssl rsautl -encrypt -inkey public.pem -pubin -in message.txt -out message.enc 
+
+Step 3: Decrypt using private key 
+
+openssl rsautl -decrypt -inkey private.pem -in message.enc -out decrypted_message.txt 
+cat decrypted_message.txt 
+
+
+
+5.5 Exercise 3: Password-Protected Private Key 
+
+openssl genrsa -aes256 -out private_protected.pem 2048 
+
+You will be prompted to enter a password. This adds an extra layer of security. 
+
+5.6 Questions 
+
+7. Why can't you decrypt a message encrypted with the public key using the public key 
+itself? 
+
+8. What is the advantage of using asymmetric encryption over symmetric encryption? 
+9. What key size would you recommend for RSA in 2025 and why? 
+
+  
+
+
+
+6. Lab 4: Digital Signatures 
+
+6.1 Objectives 
+
+• Create digital signatures 
+• Verify digital signatures 
+• Understand non-repudiation 
+
+6.2 Theory 
+
+A digital signature ensures that a message was created by a known sender and has not been 
+altered. It uses the sender's private key to sign and the public key to verify. 
+
+6.3 Exercise 1: Creating a Digital Signature 
+
+Step 1: Create a document to sign 
+
+echo "This is an important document" > document.txt 
+
+Step 2: Sign the document 
+
+openssl dgst -sha256 -sign private.pem -out signature.bin document.txt 
+
+Step 3: Verify the signature 
+
+openssl dgst -sha256 -verify public.pem -signature signature.bin document.txt 
+
+You should see: Verified OK 
+
+6.4 Exercise 2: Testing Signature Integrity 
+
+Step 1: Modify the document 
+
+echo "Modified" >> document.txt 
+
+Step 2: Try to verify the signature again 
+
+openssl dgst -sha256 -verify public.pem -signature signature.bin document.txt 
+
+You should see: Verification Failure - This proves the document was tampered with! 
+
+6.5 Questions 
+
+10. What is the relationship between digital signatures and hash functions? 
+11. Why do we sign the hash of a document instead of the document itself? 
+12. How does a digital signature provide non-repudiation? 
+
+  
+
+
+
+7. Lab 5: SSL/TLS Certificates 
+
+7.1 Objectives 
+
+• Generate self-signed certificates 
+• Understand X.509 certificate structure 
+• Create Certificate Signing Requests (CSR) 
+
+7.2 Theory 
+
+SSL/TLS certificates are used to establish secure connections. An X.509 certificate contains a 
+public key and information about the owner. Certificates can be self-signed or signed by a 
+Certificate Authority (CA). 
+
+7.3 Exercise 1: Creating a Self-Signed Certificate 
+
+Step 1: Generate private key and certificate in one command 
+
+openssl req -x509 -newkey rsa:2048 -keyout server.key -out server.crt -days 365 -nodes 
+
+You will be asked to enter information like country, organization, common name (domain), etc. 
+
+Step 2: View the certificate details 
+
+openssl x509 -in server.crt -text -noout 
+
+Examine the output to see the certificate's validity period, subject, issuer, and public key 
+information. 
+
+7.4 Exercise 2: Certificate Signing Request (CSR) 
+
+A CSR is used when you want a Certificate Authority to sign your certificate. 
+
+Step 1: Generate a CSR 
+
+openssl req -new -key private.pem -out request.csr 
+
+Step 2: View the CSR 
+
+openssl req -in request.csr -text -noout 
+
+7.5 Exercise 3: Certificate Verification 
+
+# Check certificate expiration 
+openssl x509 -in server.crt -noout -dates 
+
+# Verify certificate and key match 
+
+
+
+openssl x509 -in server.crt -noout -modulus | openssl md5 
+openssl rsa -in server.key -noout -modulus | openssl md5 
+
+If the MD5 hashes match, the certificate and key are a valid pair. 
+
+7.6 Questions 
+
+13. What is the difference between a self-signed certificate and a CA-signed certificate? 
+14. What information is contained in the Subject field of a certificate? 
+15. Why is it important to protect the private key associated with a certificate? 
+
+  
+
+
+
+8. Lab 6: Certificate Authorities 
+
+8.1 Objectives 
+
+• Create your own Certificate Authority 
+• Sign certificates with your CA 
+• Understand the chain of trust 
+
+8.2 Exercise 1: Creating a Certificate Authority 
+
+Step 1: Create CA directory structure 
+
+mkdir myCA 
+cd myCA 
+mkdir certs crl newcerts private 
+touch index.txt 
+echo 1000 > serial 
+
+Step 2: Generate CA private key 
+
+openssl genrsa -aes256 -out private/ca.key.pem 4096 
+
+Step 3: Create CA certificate 
+
+openssl req -new -x509 -days 3650 -key private/ca.key.pem -out certs/ca.cert.pem 
+
+This creates a CA certificate valid for 10 years (3650 days). 
+
+8.3 Exercise 2: Signing a Certificate with Your CA 
+
+Step 1: Create a server CSR (outside CA directory) 
+
+cd .. 
+openssl genrsa -out server2.key 2048 
+openssl req -new -key server2.key -out server2.csr 
+
+Step 2: Sign the CSR with your CA 
+
+openssl x509 -req -in server2.csr -CA myCA/certs/ca.cert.pem -CAkey myCA/private/ca.key.pem -CAcreateserial -out server2.crt -days 
+365 
+
+Step 3: Verify the certificate chain 
+
+openssl verify -CAfile myCA/certs/ca.cert.pem server2.crt 
+
+You should see: server2.crt: OK 
+
+
+
+8.4 Questions 
+
+1. What is the role of a Certificate Authority in the PKI ecosystem? 
+2. Why do browsers trust certificates from commercial CAs but not self-signed certificates? 
+3. What would happen if a CA's private key was compromised? 
+
+  
+
+
+
+9. Advanced Topics 
+
+9.1 Inspecting SSL/TLS Connections 
+
+You can use OpenSSL to connect to remote servers and inspect their certificates. 
+
+openssl s_client -connect google.com:443 -showcerts 
+
+9.2 Testing Cipher Suites 
+
+# List available ciphers 
+openssl ciphers -v 
+
+# Test specific TLS version 
+openssl s_client -connect google.com:443 -tls1_3 
+
+9.3 Converting Certificate Formats 
+
+# PEM to DER 
+openssl x509 -in server.crt -outform DER -out server.der 
+
+# DER to PEM 
+openssl x509 -in server.der -inform DER -out server.pem 
+
+# PEM to PKCS#12 
+openssl pkcs12 -export -in server.crt -inkey server.key -out server.p12 
+
+9.4 Base64 Encoding/Decoding 
+
+# Encode 
+openssl base64 -in plaintext.txt -out encoded.txt 
+
+# Decode 
+openssl base64 -d -in encoded.txt -out decoded.txt 
+
+  
+
+
+
+10. Troubleshooting Guide 
+
+10.1 Common Errors and Solutions 
+
+Error Solution 
+
+Permission denied Check file permissions. Private keys should be readable only 
+by the owner: chmod 600 private.pem 
+
+Bad decrypt Wrong password or key used for decryption. Verify you're 
+using the correct key/password. 
+
+Verification failure Signature doesn't match. File may have been modified or 
+wrong public key used. 
+
+Certificate expired Generate a new certificate with a longer validity period using 
+the -days parameter. 
+
+10.2 Debugging Tips 
+
+• Use -text flag to view certificate or key details in human-readable format 
+• Add -noout flag to suppress output of encoded version 
+• Check OpenSSL version compatibility for specific algorithms 
+• Use verbose mode with -verbose or -debug flags when available 
+
+10.3 Best Practices 
+
+4. Always protect private keys with strong passwords 
+5. Use SHA-256 or higher for hashing (avoid MD5 and SHA-1) 
+6. Use minimum 2048-bit keys for RSA (4096-bit for sensitive data) 
+7. Keep certificates updated and monitor expiration dates 
+8. Store private keys securely with appropriate file permissions 
+9. Use TLS 1.2 or higher for secure communications 
+
+  
+
+
+
+Conclusion 
+
+Congratulations! You have completed the OpenSSL Laboratory Manual. You should now have a 
+solid understanding of: 
+
+• Symmetric and asymmetric encryption techniques 
+• Hash functions and digital signatures 
+• SSL/TLS certificates and Certificate Authorities 
+• Practical cryptographic operations using OpenSSL 
+
+Continue practicing these concepts and explore the OpenSSL documentation for more advanced 
+features. Security is an ever-evolving field, so keep learning and stay updated with the latest best 
+practices. 
+
+Additional Resources 
+
+• OpenSSL Official Documentation: https://www.openssl.org/docs/ 
+• NIST Cryptographic Standards: https://csrc.nist.gov/ 
+• RFC 5280 - X.509 Public Key Infrastructure 
+• The Linux Documentation Project: https://tldp.org/
