@@ -3,35 +3,181 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cyber Laboratory Manual</title>
+    <title>Terminal</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #300a24;
+            color: #ffffff;
+            font-family: 'Ubuntu Mono', 'Consolas', 'Courier New', monospace;
+            font-size: 15px;
+            overflow: hidden;
+            line-height: 1.2;
+        }
+        ::selection {
+            background: #b54a00;
+            color: white;
+        }
+        /* Top GNOME Bar */
+        .gnome-top-bar {
+            height: 27px;
+            background-color: #000000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            font-family: 'Ubuntu', sans-serif;
+            font-size: 14px;
+        }
+        .gnome-time {
+            font-weight: bold;
+        }
+        .gnome-icons {
+            position: absolute;
+            right: 15px;
+            letter-spacing: 5px;
+            font-size: 14px;
+            filter: invert(1);
+            /* Some generic icons to mimic status */
+            content: "⚙️ 🛜 🔋 ⏻";
+        }
+        /* Terminal Title Bar */
+        .term-title-bar {
+            height: 40px;
+            background-color: #2b1124;
+            border-bottom: 1px solid #1a0513;
+            display: flex;
+            align-items: center;
+            position: fixed;
+            top: 27px;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            font-family: 'Ubuntu', sans-serif;
+        }
+        .term-title {
+            flex-grow: 1;
+            text-align: center;
+            font-size: 14px;
+            color: #eeeeee;
+            font-weight: bold;
+        }
+        .term-controls {
+            position: absolute;
+            right: 15px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        .term-control-btn {
+            color: #aaa;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .term-control-btn.close {
+            background-color: #cc0000;
+            color: #550000;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 12px;
+        }
+        
+        .term-tabs {
+            position: absolute;
+            left: 15px;
+            color: white;
+            font-size: 14px;
+            border: 1px solid #555;
+            padding: 2px 5px;
+            border-radius: 3px;
+        }
+
+        /* Terminal Body */
+        .term-body {
+            position: absolute;
+            top: 67px;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            overflow-y: auto;
+            padding: 5px 10px;
+            padding-bottom: 50px;
+        }
+        .term-body::-webkit-scrollbar {
+            width: 10px;
+            background-color: #1e0616;
+        }
+        .term-body::-webkit-scrollbar-thumb {
+            background-color: #552144;
+            border-radius: 5px;
+        }
+        
+        a {
+            color: #ffffff;
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+        .prompt {
+            white-space: pre;
+        }
+        .prompt .user { color: #8ae234; font-weight: bold; }
+        .prompt .colon { color: #ffffff; font-weight: bold; }
+        .prompt .dir { color: #729fcf; font-weight: bold; }
+        .prompt .doll { color: #ffffff; font-weight: bold; }
+    </style>
 </head>
-<body style="background-color: black; color: white; font-family: monospace; margin: 20px;">
+<body>
 
-<h1>Cyber Security - Programs and Manual</h1>
+    <div class="gnome-top-bar">
+        <div class="gnome-time" id="clock">Mar 9 10:01</div>
+        <div class="gnome-icons">
+            ⚙️ 🛜 🔋 ⏻
+        </div>
+    </div>
 
-<h2>Table of Contents</h2>
-<ul>
-    <li><a href="#openssl" style="color: white;">OpenSSL Laboratory Manual</a></li>
-    <li><a href="#networking" style="color: white;">Networking Commands</a></li>
-    <li><a href="#ciphers" style="color: white;">Cryptography Programs (C)</a>
-        <ul>
-            <li><a href="#aes.c" style="color: white;">AES</a></li>
-            <li><a href="#caesar.c" style="color: white;">Caesar Cipher</a></li>
-            <li><a href="#des.c" style="color: white;">DES</a></li>
-            <li><a href="#double_columnar_transposition.c" style="color: white;">Double Columnar Transposition</a></li>
-            <li><a href="#hill.c" style="color: white;">Hill Cipher</a></li>
-            <li><a href="#monoalphabetic.c" style="color: white;">Monoalphabetic Cipher</a></li>
-            <li><a href="#playfair.c" style="color: white;">Playfair Cipher</a></li>
-            <li><a href="#single_columnar_transposition.c" style="color: white;">Single Columnar Transposition</a></li>
-            <li><a href="#vigenere.c" style="color: white;">Vigenere Cipher</a></li>
-        </ul>
-    </li>
-</ul>
+    <div class="term-title-bar">
+        <div class="term-tabs">☌</div>
+        <div class="term-title">iem@iem-MS-7D82: ~</div>
+        <div class="term-controls">
+            <span class="term-control-btn">🔍</span>
+            <span class="term-control-btn">≡</span>
+            <span class="term-control-btn">—</span>
+            <span class="term-control-btn">□</span>
+            <span class="term-control-btn close">✕</span>
+        </div>
+    </div>
 
-<hr style="border-color: white;">
-
-<h2 id="openssl">OpenSSL Laboratory Manual</h2>
-<pre style='white-space: pre-wrap; font-family: inherit;'>
+    <div class="term-body" id="terminal">
+        <div class="prompt"><span class="user">iem@iem-MS-7D82</span><span class="colon">:</span><span class="dir">~</span><span class="doll">$</span> cat Cyber_Lab_Manual.txt</div>
+        
+        <pre style="white-space: pre-wrap; font-family: inherit; margin-top: 10px; margin-bottom: 20px;">
+=== Table of Contents ===
+<a href="#openssl">OpenSSL Laboratory Manual</a>
+<a href="#networking">Networking Commands</a>
+<a href="#ciphers">Cryptography Programs (C)</a>
+  - <a href="#aes.c">AES (aes.c)</a>
+  - <a href="#caesar.c">Caesar Cipher (caesar.c)</a>
+  - <a href="#des.c">DES (des.c)</a>
+  - <a href="#double_columnar_transposition.c">Double Columnar Transposition (double_columnar_transposition.c)</a>
+  - <a href="#hill.c">Hill Cipher (hill.c)</a>
+  - <a href="#monoalphabetic.c">Monoalphabetic Cipher (monoalphabetic.c)</a>
+  - <a href="#playfair.c">Playfair Cipher (playfair.c)</a>
+  - <a href="#single_columnar_transposition.c">Single Columnar Transposition (single_columnar_transposition.c)</a>
+  - <a href="#vigenere.c">Vigenere Cipher (vigenere.c)</a>
+</pre>
+<br><br><div class="prompt" id="openssl"><span class="user">iem@iem-MS-7D82</span><span class="colon">:</span><span class="dir">~</span><span class="doll">$</span> cat OpenSSL_Lab_Manual.txt</div>
+<pre style='white-space: pre-wrap; font-family: inherit; margin-top: 10px;'>
 ﻿OpenSSL Laboratory Manual 
 
   
@@ -579,10 +725,8 @@ Additional Resources
 • RFC 5280 - X.509 Public Key Infrastructure 
 • The Linux Documentation Project: https://tldp.org/
 </pre>
-<hr style="border-color: white;">
-
-<h2 id="networking">Networking Commands</h2>
-<pre style='white-space: pre-wrap; font-family: inherit;'>
+<br><br><div class="prompt" id="networking"><span class="user">iem@iem-MS-7D82</span><span class="colon">:</span><span class="dir">~</span><span class="doll">$</span> cat cmd.txt</div>
+<pre style='white-space: pre-wrap; font-family: inherit; margin-top: 10px;'>
 🌐 DNS (dig)
 dig example.com MX
 
@@ -668,11 +812,21 @@ sudo hping3 --udp -p 53 192.168.1.10
 
 → Sends UDP packets to port 53 (DNS testing).
 </pre>
-<hr style="border-color: white;">
-
-<h2 id="ciphers">Cryptography Programs (C)</h2>
-<h3 id="aes.c">AES (aes.c)</h3>
-<pre style='white-space: pre-wrap; font-family: inherit;'>
+<br><br><div class="prompt" id="ciphers"><span class="user">iem@iem-MS-7D82</span><span class="colon">:</span><span class="dir">~</span><span class="doll">$</span> ls -l modified_ciphers/</div>
+<pre style='white-space: pre-wrap; font-family: inherit; margin-top: 10px;'>
+total 36
+-rw-r--r-- 1 iem iem  3246 Mar 9 10:00 aes.c
+-rw-r--r-- 1 iem iem  1613 Mar 9 10:00 caesar.c
+-rw-r--r-- 1 iem iem  3318 Mar 9 10:00 des.c
+-rw-r--r-- 1 iem iem  3436 Mar 9 10:00 double_columnar_transposition.c
+-rw-r--r-- 1 iem iem  3581 Mar 9 10:00 hill.c
+-rw-r--r-- 1 iem iem  2498 Mar 9 10:00 monoalphabetic.c
+-rw-r--r-- 1 iem iem  4341 Mar 9 10:00 playfair.c
+-rw-r--r-- 1 iem iem  2833 Mar 9 10:00 single_columnar_transposition.c
+-rw-r--r-- 1 iem iem  2207 Mar 9 10:00 vigenere.c
+</pre>
+<br><br><div class="prompt" id="aes.c"><span class="user">iem@iem-MS-7D82</span><span class="colon">:</span><span class="dir">~</span><span class="doll">$</span> cat modified_ciphers/aes.c</div>
+<pre style='white-space: pre-wrap; font-family: inherit; margin-top: 10px;'>
 #include &lt;stdio.h&gt;
 #include &lt;string.h&gt;
 #include &lt;stdlib.h&gt;
@@ -815,9 +969,8 @@ KHOOR
 */
 
 </pre>
-<br>
-<h3 id="caesar.c">Caesar Cipher (caesar.c)</h3>
-<pre style='white-space: pre-wrap; font-family: inherit;'>
+<br><br><div class="prompt" id="caesar.c"><span class="user">iem@iem-MS-7D82</span><span class="colon">:</span><span class="dir">~</span><span class="doll">$</span> cat modified_ciphers/caesar.c</div>
+<pre style='white-space: pre-wrap; font-family: inherit; margin-top: 10px;'>
 #include &lt;stdio.h&gt;
 #include &lt;string.h&gt;
 #include &lt;ctype.h&gt;
@@ -899,9 +1052,8 @@ KHOOR
 */
 
 </pre>
-<br>
-<h3 id="des.c">DES (des.c)</h3>
-<pre style='white-space: pre-wrap; font-family: inherit;'>
+<br><br><div class="prompt" id="des.c"><span class="user">iem@iem-MS-7D82</span><span class="colon">:</span><span class="dir">~</span><span class="doll">$</span> cat modified_ciphers/des.c</div>
+<pre style='white-space: pre-wrap; font-family: inherit; margin-top: 10px;'>
 #include &lt;stdio.h&gt;
 #include &lt;string.h&gt;
 #include &lt;stdlib.h&gt;
@@ -1040,9 +1192,8 @@ KHOOR
 */
 
 </pre>
-<br>
-<h3 id="double_columnar_transposition.c">Double Columnar Transposition (double_columnar_transposition.c)</h3>
-<pre style='white-space: pre-wrap; font-family: inherit;'>
+<br><br><div class="prompt" id="double_columnar_transposition.c"><span class="user">iem@iem-MS-7D82</span><span class="colon">:</span><span class="dir">~</span><span class="doll">$</span> cat modified_ciphers/double_columnar_transposition.c</div>
+<pre style='white-space: pre-wrap; font-family: inherit; margin-top: 10px;'>
 #include &lt;stdio.h&gt;
 #include &lt;string.h&gt;
 #include &lt;stdlib.h&gt;
@@ -1198,9 +1349,8 @@ KHOOR
 */
 
 </pre>
-<br>
-<h3 id="hill.c">Hill Cipher (hill.c)</h3>
-<pre style='white-space: pre-wrap; font-family: inherit;'>
+<br><br><div class="prompt" id="hill.c"><span class="user">iem@iem-MS-7D82</span><span class="colon">:</span><span class="dir">~</span><span class="doll">$</span> cat modified_ciphers/hill.c</div>
+<pre style='white-space: pre-wrap; font-family: inherit; margin-top: 10px;'>
 #include &lt;stdio.h&gt;
 #include &lt;string.h&gt;
 #include &lt;ctype.h&gt;
@@ -1348,9 +1498,8 @@ KHOOR
 */
 
 </pre>
-<br>
-<h3 id="monoalphabetic.c">Monoalphabetic Cipher (monoalphabetic.c)</h3>
-<pre style='white-space: pre-wrap; font-family: inherit;'>
+<br><br><div class="prompt" id="monoalphabetic.c"><span class="user">iem@iem-MS-7D82</span><span class="colon">:</span><span class="dir">~</span><span class="doll">$</span> cat modified_ciphers/monoalphabetic.c</div>
+<pre style='white-space: pre-wrap; font-family: inherit; margin-top: 10px;'>
 #include &lt;stdio.h&gt;
 #include &lt;string.h&gt;
 #include &lt;ctype.h&gt;
@@ -1452,9 +1601,8 @@ KHOOR
 */
 
 </pre>
-<br>
-<h3 id="playfair.c">Playfair Cipher (playfair.c)</h3>
-<pre style='white-space: pre-wrap; font-family: inherit;'>
+<br><br><div class="prompt" id="playfair.c"><span class="user">iem@iem-MS-7D82</span><span class="colon">:</span><span class="dir">~</span><span class="doll">$</span> cat modified_ciphers/playfair.c</div>
+<pre style='white-space: pre-wrap; font-family: inherit; margin-top: 10px;'>
 #include &lt;stdio.h&gt;
 #include &lt;string.h&gt;
 #include &lt;ctype.h&gt;
@@ -1642,9 +1790,8 @@ KHOOR
 */
 
 </pre>
-<br>
-<h3 id="single_columnar_transposition.c">Single Columnar Transposition (single_columnar_transposition.c)</h3>
-<pre style='white-space: pre-wrap; font-family: inherit;'>
+<br><br><div class="prompt" id="single_columnar_transposition.c"><span class="user">iem@iem-MS-7D82</span><span class="colon">:</span><span class="dir">~</span><span class="doll">$</span> cat modified_ciphers/single_columnar_transposition.c</div>
+<pre style='white-space: pre-wrap; font-family: inherit; margin-top: 10px;'>
 #include &lt;stdio.h&gt;
 #include &lt;string.h&gt;
 #include &lt;stdlib.h&gt;
@@ -1773,9 +1920,8 @@ KHOOR
 */
 
 </pre>
-<br>
-<h3 id="vigenere.c">Vigenere Cipher (vigenere.c)</h3>
-<pre style='white-space: pre-wrap; font-family: inherit;'>
+<br><br><div class="prompt" id="vigenere.c"><span class="user">iem@iem-MS-7D82</span><span class="colon">:</span><span class="dir">~</span><span class="doll">$</span> cat modified_ciphers/vigenere.c</div>
+<pre style='white-space: pre-wrap; font-family: inherit; margin-top: 10px;'>
 #include &lt;stdio.h&gt;
 #include &lt;string.h&gt;
 #include &lt;ctype.h&gt;
@@ -1874,7 +2020,33 @@ KHOOR
 */
 
 </pre>
-<br>
 
+        <br><br>
+        <div class="prompt"><span class="user">iem@iem-MS-7D82</span><span class="colon">:</span><span class="dir">~</span><span class="doll">$</span> <span style="display:inline-block; width:8px; height:15px; background-color:white; vertical-align: middle; animation: blink 1s step-end infinite;"></span></div>
+    </div>
+    
+    <style>
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+    </style>
+    
+    <script>
+        // Update clock dynamically
+        function updateClock() {
+            const now = new Date();
+            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            const month = months[now.getMonth()];
+            const date = now.getDate();
+            let hours = now.getHours();
+            let mins = now.getMinutes();
+            if (hours < 10) hours = "0" + hours;
+            if (mins < 10) mins = "0" + mins;
+            document.getElementById('clock').innerText = month + " " + date + "  " + hours + ":" + mins;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+    </script>
 </body>
 </html>
